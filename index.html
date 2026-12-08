@@ -3,186 +3,88 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#09090d">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101014">
+<meta name="description" content="Find your next favorite movie or series. Explore popular titles and keep your watchlist close.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./assets/icon-192.png">
 <title>REEL — Movies & TV</title>
-<style>
-:root {
-  --bg:#09090d; --surface:#15151e; --surface2:#20202b;
-  --text:#f5f5f7; --muted:#9999a8; --accent:#e50945;
-  --border:#30303c;
-}
-* {box-sizing:border-box}
-body {
-  margin:0;background:var(--bg);color:var(--text);
-  font-family:Inter,system-ui,Arial,sans-serif;
-}
-button,input,select {font:inherit}
-button {cursor:pointer}
-header {
-  position:sticky;top:0;z-index:10;
-  background:#09090df2;backdrop-filter:blur(15px);
-  border-bottom:1px solid var(--border);
-}
-.nav {
-  max-width:1450px;margin:auto;padding:15px 25px;
-  display:flex;align-items:center;gap:20px;
-}
-.logo {font-size:25px;font-weight:900;color:var(--accent)}
-.search {
-  flex:1;display:flex;max-width:650px;
-  background:var(--surface2);border-radius:10px;overflow:hidden;
-}
-.search input {
-  flex:1;min-width:0;padding:13px;
-  background:transparent;border:0;outline:0;color:white;
-}
-.search button,.primary {
-  background:var(--accent);color:white;border:0;
-}
-.search button {padding:0 18px}
-.nav-buttons {display:flex;gap:8px;margin-left:auto}
-.btn {
-  padding:10px 14px;border:1px solid var(--border);
-  border-radius:9px;background:var(--surface2);color:white;
-}
-.btn:hover,.tab.active {border-color:var(--accent);color:white}
-.primary {background:var(--accent);border-color:var(--accent)}
-main {max-width:1450px;margin:auto;padding:25px}
-.hero {
-  min-height:280px;padding:35px;border-radius:17px;
-  display:flex;align-items:end;margin-bottom:35px;
-  background:linear-gradient(90deg,#09090df5,#09090d55),
-  linear-gradient(0deg,#09090d,transparent);
-}
-.hero h1 {font-size:clamp(30px,5vw,52px);margin:10px 0}
-.hero p {color:#c4c4ce;max-width:550px;line-height:1.6}
-.eyebrow {color:var(--accent);font-weight:800;letter-spacing:2px}
-.tabs {display:flex;gap:9px;margin:20px 0}
-.tab {padding:9px 17px;border:1px solid var(--border);
-  border-radius:20px;background:var(--surface);color:var(--muted)}
-.tab.active {background:var(--accent)}
-.heading {
-  display:flex;align-items:center;justify-content:space-between;
-  margin:25px 0 16px;
-}
-.heading h2 {font-size:22px;margin:0}
-.grid {
-  display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));
-  gap:20px;
-}
-.card {cursor:pointer;min-width:0;transition:transform .2s}
-.card:hover {transform:translateY(-4px)}
-.poster {
-  aspect-ratio:2/3;background:var(--surface2);
-  border-radius:11px;overflow:hidden;position:relative;
-}
-.poster img {width:100%;height:100%;object-fit:cover}
-.rating {
-  position:absolute;top:8px;left:8px;
-  background:#09090de8;padding:5px 8px;border-radius:7px;font-size:12px;
-}
-.card h3 {font-size:14px;margin:9px 0 4px}
-.card small {color:var(--muted)}
-#status {color:var(--muted);margin:15px 0}
-.pagination {display:flex;justify-content:center;gap:12px;margin:30px}
-.modal-overlay {
-  display:none;position:fixed;inset:0;z-index:30;
-  overflow:auto;background:#000d;padding:20px;
-}
-.modal-overlay.open {display:block}
-.modal {
-  max-width:900px;margin:25px auto;background:var(--surface);
-  border:1px solid var(--border);border-radius:16px;overflow:hidden;
-}
-.modal-head {
-  padding:15px 20px;display:flex;justify-content:space-between;
-  border-bottom:1px solid var(--border);
-}
-.details {
-  display:grid;grid-template-columns:190px 1fr;gap:22px;padding:20px;
-}
-.details img {width:100%;border-radius:10px}
-.details p {color:#c3c3ce;line-height:1.6}
-.controls {display:flex;flex-wrap:wrap;gap:10px;margin:15px 0}
-select {
-  color:white;background:var(--surface2);border:1px solid var(--border);
-  padding:11px;border-radius:8px;max-width:100%;
-}
-.episode-area {margin-top:20px}
-.episode-area h3 {margin-bottom:10px}
-.player-section {display:none;margin:35px 0}
-.player-section.open {display:block}
-.player {
-  width:100%;aspect-ratio:16/9;background:#000;border-radius:13px;
-  overflow:hidden;
-}
-.player iframe {width:100%;height:100%;border:0}
-.notice {font-size:12px;color:var(--muted);line-height:1.5}
-footer {
-  border-top:1px solid var(--border);padding:25px;
-  text-align:center;color:var(--muted);font-size:12px;
-}
-@media(max-width:650px) {
-  .nav {padding:12px;gap:10px;flex-wrap:wrap}
-  .search {order:3;flex-basis:100%;max-width:none}
-  .nav-buttons {margin-left:auto}
-  main {padding:15px}
-  .hero {min-height:230px;padding:22px}
-  .grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-  .details {grid-template-columns:105px 1fr;gap:13px;padding:13px}
-  .modal-overlay {padding:8px}
-}
-</style>
+<link rel="stylesheet" href="./styles.css">
 </head>
 <body>
 
 <header>
   <div class="nav">
-    <div class="logo">REEL.</div>
-    <div class="search">
-      <input id="searchInput" placeholder="Search movies and shows...">
-      <button id="searchButton">Search</button>
-    </div>
-    <div class="nav-buttons">
-      <button class="btn" id="homeButton">Home</button>
-      <button class="btn" id="listButton">My List</button>
+    <a class="logo" href="./" id="homeButton" aria-label="REEL home">
+      <span class="logo-mark" aria-hidden="true">R</span>
+      <span>REEL</span>
+    </a>
+    <nav class="nav-links" aria-label="Main navigation">
+      <button class="nav-link active" id="browseButton" type="button">Discover</button>
+      <button class="nav-link" id="listButton" type="button">My List <span class="list-count" id="listCount">0</span></button>
+    </nav>
+    <form class="search" id="searchForm" role="search">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input id="searchInput" type="search" placeholder="Titles, people, genres" aria-label="Search movies and shows" autocomplete="off">
+      <button id="searchButton" type="submit">Search</button>
+    </form>
+    <div class="nav-actions">
+      <span id="connectionStatus" class="connection-status" aria-live="polite"></span>
+      <button class="btn install-button" id="installButton" type="button" hidden>Install app</button>
     </div>
   </div>
 </header>
 
 <main>
-  <section class="hero">
-    <div>
-      <div class="eyebrow">YOUR ENTERTAINMENT HUB</div>
-      <h1>Movies. Shows. Your next favorite.</h1>
-      <p>Discover movies and TV shows, explore episodes, and keep track of what you want to watch.</p>
-      <button class="btn primary" id="exploreButton">Explore</button>
+  <section class="hero" aria-labelledby="heroTitle">
+    <div class="hero-backdrop" id="heroBackdrop" aria-hidden="true"></div>
+    <div class="hero-content">
+      <div class="eyebrow"><span class="eyebrow-dot"></span> YOUR NEXT FAVORITE STARTS HERE</div>
+      <p class="hero-kicker" id="heroKicker">THE REEL EDIT</p>
+      <h1 id="heroTitle">Stories worth staying in for.</h1>
+      <p id="heroDescription">Explore a world of movies and series, find your next obsession, and keep everything you love in one place.</p>
+      <div class="hero-actions">
+        <button class="btn primary hero-cta" id="exploreButton" type="button"><span aria-hidden="true">▶</span> Explore titles</button>
+        <button class="btn hero-secondary" id="heroDetailsButton" type="button" hidden>More info</button>
+      </div>
     </div>
+    <div class="hero-caption" id="heroCaption" aria-live="polite"></div>
   </section>
 
-  <div class="tabs">
-    <button class="tab active" data-type="movie">Movies</button>
-    <button class="tab" data-type="tv">TV Shows</button>
-  </div>
+  <section class="catalog" id="catalog" aria-labelledby="sectionTitle">
+    <div class="catalog-toolbar">
+      <div class="tabs" role="tablist" aria-label="Choose a title type">
+        <button class="tab active" id="movieTab" type="button" role="tab" aria-selected="true" aria-controls="grid" data-type="movie">Movies</button>
+        <button class="tab" id="tvTab" type="button" role="tab" aria-selected="false" aria-controls="grid" data-type="tv">Series</button>
+      </div>
+      <p class="catalog-note">Handpicked for your next movie night</p>
+    </div>
 
-  <div class="heading">
-    <h2 id="sectionTitle">Popular Movies</h2>
-  </div>
+    <div class="heading">
+      <div>
+        <p class="section-eyebrow">EXPLORE THE COLLECTION</p>
+        <h2 id="sectionTitle">Popular Movies</h2>
+      </div>
+      <span class="heading-accent" aria-hidden="true">✦</span>
+    </div>
 
-  <div id="status">Loading...</div>
-  <section class="grid" id="grid"></section>
+    <div id="status" role="status" aria-live="polite">Loading titles...</div>
+    <section class="grid" id="grid" role="tabpanel" aria-labelledby="movieTab" aria-label="Titles"></section>
 
-  <div class="pagination" id="pagination" hidden>
-    <button class="btn" id="prev">Previous</button>
-    <span id="pageLabel"></span>
-    <button class="btn" id="next">Next</button>
-  </div>
+    <nav class="pagination" id="pagination" aria-label="Results pages" hidden>
+      <button class="btn" id="prev" type="button">Previous</button>
+      <span id="pageLabel"></span>
+      <button class="btn" id="next" type="button">Next</button>
+    </nav>
+  </section>
 
   <section class="player-section" id="playerSection">
     <div class="heading">
       <h2 id="playerTitle">Now Playing</h2>
-      <button class="btn" id="closePlayer">Close</button>
+      <button class="btn" id="closePlayer" type="button">Close player</button>
     </div>
     <div class="player">
       <iframe id="playerFrame"
@@ -198,17 +100,19 @@ footer {
 </main>
 
 <div class="modal-overlay" id="overlay">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalHeading">
     <div class="modal-head">
       <strong id="modalHeading">Details</strong>
-      <button class="btn" id="closeModal">✕</button>
+      <button class="btn close-modal" id="closeModal" type="button" aria-label="Close details">✕</button>
     </div>
     <div class="details" id="details"></div>
   </div>
 </div>
 
 <footer>
-  REEL uses TMDB for metadata. This product uses the TMDB API but is not endorsed or certified by TMDB.
+  <span class="footer-brand">REEL</span>
+  <span>Discover something worth watching.</span>
+  <small>Movie and TV data provided by TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</small>
 </footer>
 
 <script>
@@ -232,8 +136,12 @@ let currentQuery = "";
 let watchlist = readStorage("reel-watchlist", []);
 let history = readStorage("reel-history", []);
 let activeItem = null;
+let featuredItem = null;
 let activeSeason = 1;
 let activeEpisode = 1;
+let listRequestId = 0;
+let installPrompt = null;
+let modalReturnFocus = null;
 
 /* ---------------- STORAGE ---------------- */
 
@@ -291,10 +199,33 @@ function normalize(item, type = mediaType) {
     type: item.media_type || type,
     title: titleOf(item),
     poster_path: item.poster_path,
+    backdrop_path: item.backdrop_path,
     release_date: dateOf(item),
     vote_average: item.vote_average,
     overview: item.overview
   };
+}
+
+function updateHero(item) {
+  if (!item) return;
+
+  featuredItem = normalize(item, item.media_type || mediaType);
+  $("heroKicker").textContent =
+    `${featuredItem.type === "tv" ? "SERIES SPOTLIGHT" : "MOVIE SPOTLIGHT"} · ${dateOf(item).slice(0, 4) || "FEATURED"}`;
+  $("heroTitle").textContent = titleOf(item);
+  $("heroDescription").textContent =
+    item.overview || "A story to discover. Find out more and add it to your list.";
+  $("heroCaption").textContent =
+    `${featuredItem.type === "tv" ? "Series" : "Movie"} · ★ ${Number(item.vote_average || 0).toFixed(1)}`;
+
+  if (item.backdrop_path) {
+    $("heroBackdrop").style.backgroundImage =
+      `url("${IMG}w1280${item.backdrop_path}")`;
+  } else {
+    $("heroBackdrop").style.backgroundImage = "";
+  }
+
+  $("heroDetailsButton").hidden = false;
 }
 
 /* ---------------- MOVIE CARDS ---------------- */
@@ -316,6 +247,9 @@ function render(items) {
 
     const card = document.createElement("article");
     card.className = "card";
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", `View details for ${item.title}`);
 
     const poster = document.createElement("div");
     poster.className = "poster";
@@ -345,6 +279,12 @@ function render(items) {
 
     card.append(poster, heading, year);
     card.addEventListener("click", () => showDetails(item.id, item.type));
+    card.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        showDetails(item.id, item.type);
+      }
+    });
     grid.append(card);
   }
 }
@@ -354,6 +294,9 @@ function render(items) {
 async function loadPopular() {
   mode = "popular";
   currentQuery = "";
+  document.querySelectorAll(".nav-link").forEach(button => {
+    button.classList.toggle("active", button.id === "browseButton");
+  });
   $("sectionTitle").textContent =
     mediaType === "movie" ? "Popular Movies" : "Popular TV Shows";
 
@@ -382,31 +325,44 @@ async function search() {
 }
 
 async function loadList(endpoint, params) {
+  const requestId = ++listRequestId;
   $("status").textContent = "Loading...";
+  $("grid").setAttribute("aria-busy", "true");
   $("grid").replaceChildren();
   $("pagination").hidden = true;
 
   try {
     const data = await tmdb(endpoint, params);
+    if (requestId !== listRequestId) return;
 
     totalPages = Math.min(data.total_pages || 1, 500);
     $("status").textContent = `${data.total_results || 0} results`;
     render(data.results || []);
+    $("grid").removeAttribute("aria-busy");
+    if (mode !== "watchlist" && data.results?.length) {
+      updateHero(data.results[0]);
+    }
 
     $("pagination").hidden = totalPages <= 1;
     $("pageLabel").textContent = `${page} / ${totalPages}`;
     $("prev").disabled = page <= 1;
     $("next").disabled = page >= totalPages;
   } catch (error) {
-    $("status").textContent = error.message;
+    if (requestId !== listRequestId) return;
+    $("grid").removeAttribute("aria-busy");
+    $("status").textContent = navigator.onLine
+      ? error.message
+      : "You’re offline. Your saved list is still available.";
   }
 }
 
 /* ---------------- DETAILS ---------------- */
 
 async function showDetails(id, type) {
+  modalReturnFocus = document.activeElement;
   $("overlay").classList.add("open");
   $("details").textContent = "Loading details...";
+  $("closeModal").focus();
 
   try {
     const item = await tmdb(`/${type}/${id}`);
@@ -592,16 +548,38 @@ function toggleSaved(item, type) {
   }
 
   writeStorage("reel-watchlist", watchlist);
+  updateListCount();
 
   if (mode === "watchlist") showWatchlist();
 }
 
+function updateListCount() {
+  $("listCount").textContent = watchlist.length;
+}
+
 function showWatchlist() {
   mode = "watchlist";
+  document.querySelectorAll(".nav-link").forEach(button => {
+    button.classList.toggle("active", button.id === "listButton");
+  });
   $("sectionTitle").textContent = "My Watchlist";
   $("pagination").hidden = true;
   $("status").textContent = `${watchlist.length} saved items`;
   render(watchlist);
+}
+
+function showDiscover() {
+  document.querySelectorAll(".nav-link").forEach(button => {
+    button.classList.toggle("active", button.id === "browseButton");
+  });
+  page = 1;
+  if (mode === "search") search();
+  else loadPopular();
+}
+
+function closeModal() {
+  $("overlay").classList.remove("open");
+  if (modalReturnFocus?.focus) modalReturnFocus.focus();
 }
 
 /* ---------------- RECENTLY WATCHED ---------------- */
@@ -713,45 +691,65 @@ window.addEventListener("message", event => {
 document.querySelectorAll(".tab").forEach(tab => {
   tab.addEventListener("click", () => {
     document.querySelectorAll(".tab")
-      .forEach(button => button.classList.remove("active"));
+      .forEach(button => {
+        button.classList.remove("active");
+        button.setAttribute("aria-selected", "false");
+      });
 
     tab.classList.add("active");
+    tab.setAttribute("aria-selected", "true");
     mediaType = tab.dataset.type;
+    $("grid").setAttribute("aria-labelledby", tab.id);
     page = 1;
 
     if (mode === "search") search();
     else loadPopular();
   });
+
+  tab.addEventListener("keydown", event => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+
+    const tabs = [...document.querySelectorAll(".tab")];
+    const direction = event.key === "ArrowRight" ? 1 : -1;
+    const nextIndex = (tabs.indexOf(tab) + direction + tabs.length) % tabs.length;
+    event.preventDefault();
+    tabs[nextIndex].focus();
+    tabs[nextIndex].click();
+  });
 });
 
-$("searchButton").onclick = () => {
+$("searchForm").addEventListener("submit", event => {
+  event.preventDefault();
+  document.querySelectorAll(".nav-link").forEach(button => {
+    button.classList.toggle("active", button.id === "browseButton");
+  });
   page = 1;
   search();
-};
-
-$("searchInput").addEventListener("keydown", event => {
-  if (event.key === "Enter") {
-    page = 1;
-    search();
-  }
 });
 
-$("homeButton").onclick = () => {
-  page = 1;
-  loadPopular();
-};
+$("searchInput").addEventListener("keydown", event => {
+  if (event.key === "Escape") event.currentTarget.blur();
+});
+
+$("homeButton").addEventListener("click", event => {
+  event.preventDefault();
+  showDiscover();
+});
 
 $("listButton").onclick = showWatchlist;
 
 $("exploreButton").onclick = () =>
-  $("grid").scrollIntoView({ behavior: "smooth" });
+  $("catalog").scrollIntoView({ behavior: "smooth" });
 
-$("closeModal").onclick = () =>
-  $("overlay").classList.remove("open");
+$("heroDetailsButton").onclick = () => {
+  if (featuredItem) showDetails(featuredItem.id, featuredItem.type);
+};
+
+$("closeModal").onclick = closeModal;
 
 $("overlay").addEventListener("click", event => {
   if (event.target === $("overlay")) {
-    $("overlay").classList.remove("open");
+    closeModal();
   }
 });
 
@@ -775,10 +773,49 @@ $("next").onclick = () => {
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
-    $("overlay").classList.remove("open");
+    closeModal();
     closePlayer();
   }
 });
+
+function updateConnectionStatus() {
+  const status = $("connectionStatus");
+  status.textContent = navigator.onLine ? "" : "Offline";
+  status.classList.toggle("offline", !navigator.onLine);
+  status.setAttribute("aria-label", navigator.onLine ? "Online" : "You are offline");
+}
+
+window.addEventListener("online", updateConnectionStatus);
+window.addEventListener("offline", updateConnectionStatus);
+updateConnectionStatus();
+updateListCount();
+
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  installPrompt = event;
+  $("installButton").hidden = false;
+});
+
+$("installButton").addEventListener("click", async () => {
+  if (!installPrompt) return;
+
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  $("installButton").hidden = true;
+});
+
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  $("installButton").hidden = true;
+});
+
+if ("serviceWorker" in navigator && window.isSecureContext) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js")
+      .catch(error => console.error("Could not register the app service worker.", error));
+  });
+}
 
 /* ---------------- START ---------------- */
 
