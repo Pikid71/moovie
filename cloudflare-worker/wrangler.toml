@@ -1,0 +1,9 @@
+name = "moovie-tmdb-proxy"
+main = "src/index.js"
+compatibility_date = "2026-12-08"
+
+workers_dev = true
+
+routes = [
+  { pattern = "api.mv.pikid71.me/*", zone_name = "pikid71.me" }
+]
