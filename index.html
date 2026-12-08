@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101014">
+<meta name="theme-color" id="themeColor" content="#101014">
 <meta name="description" content="Find your next favorite movie or series. Explore popular titles and keep your watchlist close.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -35,6 +35,7 @@
     <div class="nav-actions">
       <span id="connectionStatus" class="connection-status" aria-live="polite"></span>
       <button class="btn install-button" id="installButton" type="button" hidden>Install app</button>
+      <button class="btn settings-button" id="settingsButton" type="button" aria-haspopup="dialog" aria-controls="settingsOverlay">⚙ <span>Settings</span></button>
     </div>
   </div>
 </header>
@@ -116,6 +117,90 @@
   </div>
 </div>
 
+<div class="settings-overlay" id="settingsOverlay" hidden>
+  <section class="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="settings-header">
+      <div>
+        <p class="section-eyebrow">MAKE IT YOURS</p>
+        <h2 id="settingsTitle">Settings & appearance</h2>
+      </div>
+      <button class="btn close-modal" id="closeSettingsButton" type="button" aria-label="Close settings">✕</button>
+    </div>
+
+    <div class="settings-content">
+      <section class="settings-section" aria-labelledby="appearanceHeading">
+        <h3 id="appearanceHeading">Appearance</h3>
+        <div class="settings-grid">
+          <label class="setting-control">
+            <span>Color theme</span>
+            <select id="themeSetting">
+              <option value="system">Match device</option>
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+            </select>
+          </label>
+          <label class="setting-control">
+            <span>Poster columns <small>(desktop)</small></span>
+            <select id="columnsSetting">
+              <option value="3">3 columns</option>
+              <option value="4">4 columns</option>
+              <option value="5">5 columns</option>
+              <option value="6">6 columns</option>
+              <option value="7">7 columns</option>
+            </select>
+          </label>
+          <label class="setting-control">
+            <span>Card spacing</span>
+            <select id="densitySetting">
+              <option value="compact">Compact</option>
+              <option value="comfortable">Comfortable</option>
+              <option value="spacious">Spacious</option>
+            </select>
+          </label>
+          <label class="setting-control accent-control">
+            <span>Accent color</span>
+            <input id="accentSetting" type="color" aria-label="Choose an accent color">
+          </label>
+        </div>
+      </section>
+
+      <section class="settings-section orientation-settings" aria-labelledby="orientationHeading">
+        <div>
+          <h3 id="orientationHeading">Screen orientation</h3>
+          <p>Rotate your device any time. Lock landscape when you want a wider viewing layout.</p>
+        </div>
+        <button class="btn" id="landscapeButton" type="button">↻ Use landscape</button>
+        <p class="settings-feedback" id="orientationStatus" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="settings-section transfer-section" aria-labelledby="transferHeading">
+        <h3 id="transferHeading">Transfer your REEL data</h3>
+        <p>Move your list, recents and preferences between browsers with a Base64 transfer code. It is not a browser cookie, and it is not encrypted; keep it private.</p>
+        <div class="transfer-actions">
+          <button class="btn primary" id="exportButton" type="button">Create transfer code</button>
+          <button class="btn" id="copyExportButton" type="button" disabled>Copy code</button>
+          <button class="btn" id="downloadExportButton" type="button" disabled>Download</button>
+        </div>
+        <label class="setting-control transfer-label" for="transferData">
+          <span>Transfer code</span>
+          <textarea id="transferData" rows="5" spellcheck="false" placeholder="Create a code to export, or paste one here to import."></textarea>
+        </label>
+        <div class="import-actions">
+          <label class="setting-control import-mode">
+            <span>When importing</span>
+            <select id="importMode">
+              <option value="merge">Merge with this browser</option>
+              <option value="replace">Replace this browser’s data</option>
+            </select>
+          </label>
+          <button class="btn" id="importButton" type="button">Import data</button>
+        </div>
+        <p class="settings-feedback" id="transferStatus" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+  </section>
+</div>
+
 <footer>
   <span class="footer-brand">REEL</span>
   <span>Discover something worth watching.</span>
@@ -150,9 +235,12 @@ let activeEpisode = 1;
 let activeTime = 0;
 let activeDuration = 0;
 let lastProgressWrite = 0;
+let userSettings = loadSettings();
 let listRequestId = 0;
 let installPrompt = null;
 let modalReturnFocus = null;
+let settingsReturnFocus = null;
+let landscapeLocked = false;
 
 /* ---------------- STORAGE ---------------- */
 
@@ -171,6 +259,144 @@ function writeStorage(key, value) {
   } catch {
     console.warn("Browser storage is unavailable or full.");
   }
+}
+
+function defaultSettings() {
+  return { theme: "system", columns: 6, density: "comfortable", accent: "#ff5964" };
+}
+
+function sanitizeSettings(value) {
+  const defaults = defaultSettings();
+  return {
+    theme: ["system", "dark", "light"].includes(value?.theme) ? value.theme : defaults.theme,
+    columns: [3, 4, 5, 6, 7].includes(Number(value?.columns)) ? Number(value.columns) : defaults.columns,
+    density: ["compact", "comfortable", "spacious"].includes(value?.density)
+      ? value.density
+      : defaults.density,
+    accent: typeof value?.accent === "string" && /^#[\da-f]{6}$/i.test(value.accent)
+      ? value.accent.toLowerCase()
+      : defaults.accent
+  };
+}
+
+function loadSettings() {
+  return sanitizeSettings(readStorage("reel-settings-v1", defaultSettings()));
+}
+
+function saveSettings() {
+  userSettings = sanitizeSettings(userSettings);
+  writeStorage("reel-settings-v1", userSettings);
+  applySettings();
+}
+
+function applySettings() {
+  const systemPrefersLight = window.matchMedia?.("(prefers-color-scheme: light)").matches;
+  const theme = userSettings.theme === "system"
+    ? (systemPrefersLight ? "light" : "dark")
+    : userSettings.theme;
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.dataset.density = userSettings.density;
+  root.style.setProperty("--accent", userSettings.accent);
+  root.style.setProperty(
+    "--accent-strong",
+    `color-mix(in srgb, ${userSettings.accent} 84%, #000 16%)`
+  );
+  updateGridColumns();
+  $("themeColor").setAttribute("content", theme === "light" ? "#f5f6fa" : "#101014");
+
+  if ($("themeSetting")) {
+    $("themeSetting").value = userSettings.theme;
+    $("columnsSetting").value = userSettings.columns;
+    $("densitySetting").value = userSettings.density;
+    $("accentSetting").value = userSettings.accent;
+  }
+}
+
+function updateGridColumns() {
+  const width = window.innerWidth || document.documentElement.clientWidth;
+  const landscapeMobile = width <= 760 && window.innerHeight <= 520 &&
+    window.matchMedia?.("(orientation: landscape)").matches;
+  const visibleColumns = landscapeMobile ? 5
+    : width <= 360 ? 2
+    : width <= 520 ? 3
+    : width <= 760 ? 4
+    : width <= 1050 ? Math.min(5, userSettings.columns)
+    : userSettings.columns;
+  document.documentElement.style.setProperty("--grid-columns", visibleColumns);
+}
+
+function encodeTransferData(payload) {
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function decodeTransferData(encoded) {
+  const token = encoded.trim();
+  if (!token || token.length > 5_000_000) {
+    throw new Error("Paste a valid transfer code under 5 MB.");
+  }
+  const binary = atob(token.replace(/\s/g, ""));
+  const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function sanitizeTransferItem(item, isRecent = false) {
+  if (!item || typeof item !== "object" || !Number.isSafeInteger(Number(item.id)) ||
+      Number(item.id) < 1 ||
+      !["movie", "tv"].includes(item.type)) {
+    throw new Error("The transfer code contains an invalid title.");
+  }
+
+  const title = typeof item.title === "string" ? item.title.trim().slice(0, 300) : "";
+  if (!title) throw new Error("The transfer code contains a title without a name.");
+
+  const clean = {
+    id: Number(item.id),
+    type: item.type,
+    title,
+    poster_path: typeof item.poster_path === "string" && /^\/[\w./-]{0,300}$/.test(item.poster_path)
+      ? item.poster_path : null,
+    backdrop_path: typeof item.backdrop_path === "string" && /^\/[\w./-]{0,300}$/.test(item.backdrop_path)
+      ? item.backdrop_path : null,
+    release_date: typeof item.release_date === "string" ? item.release_date.slice(0, 30) : "",
+    vote_average: Number.isFinite(Number(item.vote_average)) ? Number(item.vote_average) : 0,
+    overview: typeof item.overview === "string" ? item.overview.slice(0, 1000) : ""
+  };
+
+  if (isRecent) {
+    const season = Number(item.season);
+    const episode = Number(item.episode);
+    clean.season = Number.isSafeInteger(season) && season > 0 &&
+      Number.isSafeInteger(episode) && episode > 0 ? season : 0;
+    clean.episode = clean.season ? episode : 0;
+    clean.currentTime = Number.isFinite(Number(item.currentTime))
+      ? Math.max(0, Number(item.currentTime)) : 0;
+    clean.duration = Number.isFinite(Number(item.duration))
+      ? Math.max(0, Number(item.duration)) : 0;
+    clean.lastWatched = Number.isFinite(Number(item.lastWatched))
+      ? Number(item.lastWatched) : 0;
+  }
+
+  return clean;
+}
+
+function validateTransferPayload(payload) {
+  if (!payload || payload.format !== "reel-transfer" || payload.version !== 1 ||
+      !Array.isArray(payload.watchlist) || !Array.isArray(payload.history) ||
+      !payload.settings || payload.watchlist.length > 2000 ||
+      payload.history.length > 30) {
+    throw new Error("This is not a supported REEL transfer code.");
+  }
+  return {
+    watchlist: payload.watchlist.map(item => sanitizeTransferItem(item)),
+    history: payload.history.map(item => sanitizeTransferItem(item, true)),
+    settings: sanitizeSettings(payload.settings)
+  };
 }
 
 /* ---------------- TMDB API ---------------- */
@@ -643,6 +869,144 @@ function closeModal() {
   if (modalReturnFocus?.focus) modalReturnFocus.focus();
 }
 
+function openSettings() {
+  settingsReturnFocus = document.activeElement;
+  $("settingsOverlay").hidden = false;
+  applySettings();
+  $("themeSetting").focus();
+}
+
+function closeSettings() {
+  $("settingsOverlay").hidden = true;
+  if (settingsReturnFocus?.focus) settingsReturnFocus.focus();
+}
+
+function exportData() {
+  try {
+    const payload = {
+      format: "reel-transfer",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      watchlist: watchlist.map(item => sanitizeTransferItem(item)),
+      history: history.map(item => sanitizeTransferItem(item, true)),
+      settings: userSettings
+    };
+    const token = encodeTransferData(payload);
+    if (token.length > 5_000_000) {
+      throw new Error("This transfer is too large to encode safely.");
+    }
+
+    $("transferData").value = token;
+    $("copyExportButton").disabled = false;
+    $("downloadExportButton").disabled = false;
+    $("transferStatus").textContent =
+      `Transfer code ready: ${watchlist.length} saved titles and ${history.length} recent titles. Base64 is not encryption.`;
+  } catch (error) {
+    $("transferStatus").textContent = `Export failed: ${error.message}`;
+  }
+}
+
+async function copyTransferCode() {
+  const code = $("transferData").value.trim();
+  if (!code) return;
+
+  try {
+    await navigator.clipboard.writeText(code);
+    $("transferStatus").textContent = "Transfer code copied to clipboard.";
+  } catch {
+    $("transferData").focus();
+    $("transferData").select();
+    $("transferStatus").textContent =
+      "Clipboard access is unavailable. Select the code and copy it manually.";
+  }
+}
+
+function downloadTransferCode() {
+  const code = $("transferData").value.trim();
+  if (!code) return;
+
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([code], { type: "text/plain;charset=utf-8" }));
+  link.download = "reel-transfer.txt";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+function mergeByTitle(existing, incoming) {
+  const merged = new Map(
+    existing.map(item => [`${item.type}:${item.id}`, item])
+  );
+  incoming.forEach(item => merged.set(`${item.type}:${item.id}`, item));
+  return [...merged.values()];
+}
+
+function importData() {
+  try {
+    const incoming = validateTransferPayload(
+      decodeTransferData($("transferData").value)
+    );
+    const replace = $("importMode").value === "replace";
+    if (replace && $("playerSection").classList.contains("open")) {
+      closePlayer();
+      playingItem = null;
+    }
+    const nextWatchlist = replace
+      ? incoming.watchlist
+      : mergeByTitle(watchlist, incoming.watchlist);
+    const nextHistory = (replace
+      ? incoming.history
+      : mergeByTitle(history, incoming.history)
+    )
+      .sort((a, b) => b.lastWatched - a.lastWatched)
+      .slice(0, 30);
+
+    localStorage.setItem("reel-watchlist", JSON.stringify(nextWatchlist));
+    localStorage.setItem("reel-history", JSON.stringify(nextHistory));
+    localStorage.setItem("reel-settings-v1", JSON.stringify(incoming.settings));
+
+    watchlist = nextWatchlist;
+    history = nextHistory;
+    userSettings = incoming.settings;
+    updateListCount();
+    updateRecentsCount();
+    applySettings();
+    if (mode === "watchlist") showWatchlist();
+    if (mode === "recents") showRecents();
+    $("copyExportButton").disabled = true;
+    $("downloadExportButton").disabled = true;
+    $("transferStatus").textContent =
+      `Imported ${watchlist.length} saved titles and ${history.length} recent titles.`;
+  } catch (error) {
+    $("transferStatus").textContent = `Import failed: ${error.message}`;
+  }
+}
+
+async function toggleLandscape() {
+  const orientation = screen.orientation;
+  if (!orientation?.lock) {
+    $("orientationStatus").textContent =
+      "This browser cannot lock orientation. Rotate your device; the layout will adapt automatically.";
+    return;
+  }
+
+  try {
+    if (landscapeLocked) {
+      orientation.unlock();
+      landscapeLocked = false;
+      $("landscapeButton").textContent = "↻ Use landscape";
+      $("orientationStatus").textContent = "Automatic rotation is enabled.";
+    } else {
+      await orientation.lock("landscape");
+      landscapeLocked = true;
+      $("landscapeButton").textContent = "↻ Allow auto-rotate";
+      $("orientationStatus").textContent = "Landscape orientation is locked.";
+    }
+  } catch {
+    $("orientationStatus").textContent =
+      "Landscape lock is unavailable here. The page still supports device rotation.";
+  }
+}
+
 /* ---------------- RECENTLY WATCHED ---------------- */
 
 function findHistory(item, season = 0, episode = 0) {
@@ -1012,10 +1376,72 @@ $("next").onclick = () => {
 
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") {
+    if (!$("settingsOverlay").hidden) {
+      closeSettings();
+      return;
+    }
     closeModal();
     closePlayer();
+    return;
+  }
+
+  if (!$("settingsOverlay").hidden && event.key === "Tab") {
+    const focusable = [...$("settingsOverlay").querySelectorAll(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
+    )];
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 });
+
+function updateSettingsFromForm() {
+  userSettings = {
+    theme: $("themeSetting").value,
+    columns: Number($("columnsSetting").value),
+    density: $("densitySetting").value,
+    accent: $("accentSetting").value
+  };
+  saveSettings();
+}
+
+$("settingsButton").addEventListener("click", openSettings);
+$("closeSettingsButton").addEventListener("click", closeSettings);
+$("settingsOverlay").addEventListener("click", event => {
+  if (event.target === $("settingsOverlay")) closeSettings();
+});
+["themeSetting", "columnsSetting", "densitySetting", "accentSetting"].forEach(id => {
+  $(id).addEventListener("change", updateSettingsFromForm);
+});
+$("landscapeButton").addEventListener("click", toggleLandscape);
+$("exportButton").addEventListener("click", exportData);
+$("copyExportButton").addEventListener("click", copyTransferCode);
+$("downloadExportButton").addEventListener("click", downloadTransferCode);
+$("importButton").addEventListener("click", importData);
+
+const colorSchemePreference = window.matchMedia?.("(prefers-color-scheme: light)");
+const orientationPreference = window.matchMedia?.("(orientation: landscape)");
+colorSchemePreference?.addEventListener?.("change", () => {
+  if (userSettings.theme === "system") applySettings();
+});
+if (colorSchemePreference && !colorSchemePreference.addEventListener) {
+  colorSchemePreference.addListener?.(() => {
+    if (userSettings.theme === "system") applySettings();
+  });
+}
+window.addEventListener("resize", updateGridColumns);
+window.addEventListener("orientationchange", updateGridColumns);
+orientationPreference?.addEventListener?.("change", updateGridColumns);
+if (orientationPreference && !orientationPreference.addEventListener) {
+  orientationPreference.addListener?.(updateGridColumns);
+}
 
 function updateConnectionStatus() {
   const status = $("connectionStatus");
@@ -1029,6 +1455,7 @@ window.addEventListener("offline", updateConnectionStatus);
 updateConnectionStatus();
 updateListCount();
 updateRecentsCount();
+applySettings();
 window.addEventListener("pagehide", () => savePlaybackProgress(true));
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") savePlaybackProgress(true);
