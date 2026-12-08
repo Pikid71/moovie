@@ -1,4 +1,4 @@
-name = "moovie-tmdb-proxy"
+name = "moovie-tmdb-backend-proxie"
 main = "src/index.js"
 compatibility_date = "2026-12-08"
 
