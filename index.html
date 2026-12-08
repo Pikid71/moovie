@@ -25,6 +25,7 @@
     <nav class="nav-links" aria-label="Main navigation">
       <button class="nav-link active" id="browseButton" type="button">Discover</button>
       <button class="nav-link" id="listButton" type="button">My List <span class="list-count" id="listCount">0</span></button>
+      <button class="nav-link" id="recentsButton" type="button">Recents <span class="list-count" id="recentsCount">0</span></button>
     </nav>
     <form class="search" id="searchForm" role="search">
       <span class="search-icon" aria-hidden="true">⌕</span>
@@ -68,7 +69,10 @@
         <p class="section-eyebrow">EXPLORE THE COLLECTION</p>
         <h2 id="sectionTitle">Popular Movies</h2>
       </div>
-      <span class="heading-accent" aria-hidden="true">✦</span>
+      <div class="heading-actions">
+        <button class="btn" id="clearRecentsButton" type="button" hidden>Clear recents</button>
+        <span class="heading-accent" aria-hidden="true">✦</span>
+      </div>
     </div>
 
     <div id="status" role="status" aria-live="polite">Loading titles...</div>
@@ -84,18 +88,21 @@
   <section class="player-section" id="playerSection">
     <div class="heading">
       <h2 id="playerTitle">Now Playing</h2>
-      <button class="btn" id="closePlayer" type="button">Close player</button>
+      <div class="player-actions">
+        <button class="btn" id="closePlayer" type="button">Close player</button>
+      </div>
     </div>
-    <div class="player">
+    <div class="player" id="player">
       <iframe id="playerFrame"
+        title="Video player"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
         allow="autoplay; fullscreen; picture-in-picture"
         allowfullscreen
         referrerpolicy="origin">
       </iframe>
+      <button class="btn fullscreen-control" id="fullscreenButton" type="button" aria-label="Enter fullscreen">⛶ Fullscreen</button>
     </div>
-    <p class="notice" id="playerStatus">
-      Loading external player...
-    </p>
+    <p class="notice" id="playerStatus" aria-live="polite">Playback position is saved when supported by the embedded player.</p>
   </section>
 </main>
 
@@ -136,9 +143,13 @@ let currentQuery = "";
 let watchlist = readStorage("reel-watchlist", []);
 let history = readStorage("reel-history", []);
 let activeItem = null;
+let playingItem = null;
 let featuredItem = null;
 let activeSeason = 1;
 let activeEpisode = 1;
+let activeTime = 0;
+let activeDuration = 0;
+let lastProgressWrite = 0;
 let listRequestId = 0;
 let installPrompt = null;
 let modalReturnFocus = null;
@@ -247,9 +258,10 @@ function render(items) {
 
     const card = document.createElement("article");
     card.className = "card";
-    card.tabIndex = 0;
-    card.setAttribute("role", "button");
-    card.setAttribute("aria-label", `View details for ${item.title}`);
+    const openButton = document.createElement("button");
+    openButton.className = "card-trigger";
+    openButton.type = "button";
+    openButton.setAttribute("aria-label", `View details for ${item.title}`);
 
     const poster = document.createElement("div");
     poster.className = "poster";
@@ -277,16 +289,50 @@ function render(items) {
       ? item.release_date.slice(0, 4)
       : item.type.toUpperCase();
 
-    card.append(poster, heading, year);
-    card.addEventListener("click", () => showDetails(item.id, item.type));
-    card.addEventListener("keydown", event => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        showDetails(item.id, item.type);
+    openButton.append(poster, heading, year);
+    openButton.addEventListener("click", () => showDetails(item.id, item.type));
+    card.append(openButton);
+
+    if (mode === "recents") {
+      const progress = history.find(entry =>
+        entry.id === item.id && entry.type === item.type
+      );
+      if (progress?.duration > 0) {
+        const track = document.createElement("div");
+        track.className = "progress-track";
+        track.setAttribute("aria-label", `${Math.round(progress.currentTime / progress.duration * 100)} percent watched`);
+        const fill = document.createElement("span");
+        fill.style.width = `${Math.min(100, Math.max(0, progress.currentTime / progress.duration * 100))}%`;
+        track.append(fill);
+        card.append(track);
       }
-    });
+
+      const resume = document.createElement("button");
+      resume.className = "resume-action";
+      resume.type = "button";
+      const episodeLabel = progress?.season
+        ? `S${progress.season} E${progress.episode} · `
+        : "";
+      resume.textContent = progress?.currentTime > 0
+        ? `▶  Continue · ${episodeLabel}${formatTime(progress.currentTime)}`
+        : "▶  Watch again";
+      resume.setAttribute("aria-label", `Continue ${item.title}${episodeLabel ? ` at ${episodeLabel.trim()}` : ""}`);
+      resume.addEventListener("click", () => resumeHistory(progress || item));
+      card.append(resume);
+    }
+
     grid.append(card);
   }
+}
+
+function formatTime(seconds) {
+  const safeSeconds = Math.max(0, Math.floor(Number(seconds) || 0));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const remainder = safeSeconds % 60;
+  return hours
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`
+    : `${minutes}:${String(remainder).padStart(2, "0")}`;
 }
 
 /* ---------------- LIST LOADING ---------------- */
@@ -559,19 +605,34 @@ function updateListCount() {
 
 function showWatchlist() {
   mode = "watchlist";
-  document.querySelectorAll(".nav-link").forEach(button => {
-    button.classList.toggle("active", button.id === "listButton");
-  });
+  setActiveNavigation("listButton");
   $("sectionTitle").textContent = "My Watchlist";
   $("pagination").hidden = true;
+  $("clearRecentsButton").hidden = true;
   $("status").textContent = `${watchlist.length} saved items`;
   render(watchlist);
 }
 
-function showDiscover() {
+function showRecents() {
+  mode = "recents";
+  setActiveNavigation("recentsButton");
+  $("sectionTitle").textContent = "Continue Watching";
+  $("pagination").hidden = true;
+  $("clearRecentsButton").hidden = history.length === 0;
+  $("status").textContent = history.length
+    ? `${history.length} recently watched ${history.length === 1 ? "title" : "titles"}`
+    : "Titles you play will appear here with your saved progress.";
+  render(history);
+}
+
+function setActiveNavigation(activeId) {
   document.querySelectorAll(".nav-link").forEach(button => {
-    button.classList.toggle("active", button.id === "browseButton");
+    button.classList.toggle("active", button.id === activeId);
   });
+}
+
+function showDiscover() {
+  setActiveNavigation("browseButton");
   page = 1;
   if (mode === "search") search();
   else loadPopular();
@@ -584,46 +645,128 @@ function closeModal() {
 
 /* ---------------- RECENTLY WATCHED ---------------- */
 
-function addHistory(item) {
+function findHistory(item, season = 0, episode = 0) {
+  return history.find(entry =>
+    entry.id === item.id &&
+    entry.type === item.type &&
+    (item.type !== "tv" || (
+      Number(entry.season || 0) === Number(season || 0) &&
+      Number(entry.episode || 0) === Number(episode || 0)
+    ))
+  );
+}
+
+function addHistory(item, season = 0, episode = 0, currentTime = 0, duration = 0) {
   const entry = normalize(item, item.type);
+  const previous = findHistory(item, season, episode);
+  const progress = {
+    ...previous,
+    ...entry,
+    season: item.type === "tv" ? season : 0,
+    episode: item.type === "tv" ? episode : 0,
+    currentTime: Math.max(0, Number(currentTime) || 0),
+    duration: Math.max(0, Number(duration) || 0),
+    lastWatched: Date.now()
+  };
+
   history = [
-    entry,
-    ...history.filter(
-      old => !(old.id === entry.id && old.type === entry.type)
+    progress,
+    ...history.filter(old =>
+      !(old.id === item.id && old.type === item.type)
     )
   ].slice(0, 30);
 
   writeStorage("reel-history", history);
+  updateRecentsCount();
+  if (mode === "recents") showRecents();
+}
+
+function updateRecentsCount() {
+  $("recentsCount").textContent = history.length;
+}
+
+function resumeHistory(entry) {
+  if (entry.type === "tv") {
+    if (!entry.season || !entry.episode) {
+      showDetails(entry.id, entry.type);
+      return;
+    }
+
+    playTV(entry, Number(entry.season), Number(entry.episode), Number(entry.currentTime) || 0);
+    return;
+  }
+
+  playMovie(entry, Number(entry.currentTime) || 0);
+}
+
+function savePlaybackProgress(force = false) {
+  if (!playingItem || !$("playerSection").classList.contains("open")) return;
+
+  const now = Date.now();
+  if (!force && now - lastProgressWrite < 5000) return;
+
+  lastProgressWrite = now;
+  addHistory(
+    playingItem,
+    activeSeason,
+    activeEpisode,
+    activeTime,
+    activeDuration
+  );
+}
+
+function clearRecents() {
+  if ($("playerSection").classList.contains("open")) closePlayer();
+  playingItem = null;
+  history = [];
+  writeStorage("reel-history", history);
+  updateRecentsCount();
+  showRecents();
 }
 
 /* ---------------- PLAYER ---------------- */
 
-function playMovie(movie) {
-  activeItem = { ...movie, type: "movie" };
+function playMovie(movie, resumeAt = findHistory(movie)?.currentTime || 0) {
+  savePlaybackProgress(true);
+  playingItem = { ...movie, type: "movie" };
+  activeSeason = 0;
+  activeEpisode = 0;
+  activeTime = Math.max(0, Number(resumeAt) || 0);
+  activeDuration = findHistory(movie)?.duration || 0;
+  lastProgressWrite = 0;
   $("overlay").classList.remove("open");
 
   $("playerTitle").textContent = titleOf(movie);
-  $("playerStatus").textContent = "Loading movie player...";
+  $("playerStatus").textContent = activeTime > 0
+    ? `Resuming from ${formatTime(activeTime)}.`
+    : "Loading movie player...";
 
-  $("playerFrame").src =
-    `https://cinesrc.st/embed/movie/${movie.id}`;
+  const url = new URL(`https://cinesrc.st/embed/movie/${movie.id}`);
+  if (activeTime > 0) url.searchParams.set("t", Math.floor(activeTime));
+  $("playerFrame").src = url.toString();
 
   $("playerSection").classList.add("open");
-  addHistory(activeItem);
+  savePlaybackProgress(true);
   $("playerSection").scrollIntoView({ behavior: "smooth" });
 }
 
-function playTV(show, season, episode) {
-  activeItem = { ...show, type: "tv" };
+function playTV(show, season, episode, resumeAt = findHistory(show, season, episode)?.currentTime || 0) {
+  savePlaybackProgress(true);
+  playingItem = { ...show, type: "tv" };
   activeSeason = season;
   activeEpisode = episode;
+  activeTime = Math.max(0, Number(resumeAt) || 0);
+  activeDuration = findHistory(show, season, episode)?.duration || 0;
+  lastProgressWrite = 0;
 
   $("overlay").classList.remove("open");
 
   $("playerTitle").textContent =
     `${titleOf(show)} — S${season} E${episode}`;
 
-  $("playerStatus").textContent = "Loading episode player...";
+  $("playerStatus").textContent = activeTime > 0
+    ? `Resuming from ${formatTime(activeTime)}.`
+    : "Loading episode player...";
 
   const url = new URL(
     `https://cinesrc.st/embed/tv/${show.id}`
@@ -631,30 +774,74 @@ function playTV(show, season, episode) {
 
   url.searchParams.set("s", season);
   url.searchParams.set("e", episode);
+  if (activeTime > 0) url.searchParams.set("t", Math.floor(activeTime));
 
   $("playerFrame").src = url.toString();
 
   $("playerSection").classList.add("open");
-  addHistory(activeItem);
+  savePlaybackProgress(true);
   $("playerSection").scrollIntoView({ behavior: "smooth" });
 }
 
 function closePlayer() {
+  savePlaybackProgress(true);
   $("playerFrame").src = "about:blank";
   $("playerSection").classList.remove("open");
+}
+
+async function toggleFullscreen() {
+  const player = $("player");
+  try {
+    const fullscreenElement = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fullscreenElement) {
+      const exitFullscreen = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exitFullscreen) await exitFullscreen.call(document);
+      return;
+    }
+    const requestFullscreen = player.requestFullscreen || player.webkitRequestFullscreen;
+    const requestFrameFullscreen =
+      $("playerFrame").requestFullscreen || $("playerFrame").webkitRequestFullscreen;
+    if (requestFullscreen) {
+      await requestFullscreen.call(player);
+    } else if (requestFrameFullscreen) {
+      await requestFrameFullscreen.call($("playerFrame"));
+    } else {
+      $("playerStatus").textContent = "Fullscreen is not supported on this device.";
+    }
+  } catch (error) {
+    $("playerStatus").textContent = `Could not enter fullscreen: ${error.message}`;
+  }
 }
 
 /* ---------------- PLAYER EVENTS ---------------- */
 
 window.addEventListener("message", event => {
   if (event.origin !== "https://cinesrc.st") return;
+  if (event.source !== $("playerFrame").contentWindow) return;
 
-  const data = event.data;
+  let data = event.data;
+  if (typeof data === "string") {
+    try {
+      data = JSON.parse(data);
+    } catch {
+      return;
+    }
+  }
   if (!data || typeof data !== "object") return;
 
   switch (data.type) {
     case "cinesrc:ready":
-      $("playerStatus").textContent = "Player ready.";
+      if (activeTime > 0) {
+        $("playerFrame").contentWindow.postMessage(
+          { type: "cinesrc:seek", time: activeTime },
+          "https://cinesrc.st"
+        );
+        $("playerStatus").textContent =
+          `Player ready. Resuming from ${formatTime(activeTime)} if supported.`;
+      } else {
+        $("playerStatus").textContent =
+          "Player ready. Playback position is saved when supported by the player.";
+      }
       break;
 
     case "cinesrc:play":
@@ -662,10 +849,35 @@ window.addEventListener("message", event => {
       break;
 
     case "cinesrc:pause":
+      {
+        const currentTime = Number(data.currentTime ?? data.current_time ?? data.time ?? data.position);
+        if (Number.isFinite(currentTime) && currentTime >= 0) {
+          activeTime = currentTime;
+        }
+      }
+      savePlaybackProgress(true);
       $("playerStatus").textContent = "Playback paused.";
       break;
 
+    case "cinesrc:timeupdate":
+    case "cinesrc:progress":
+    case "timeupdate":
+    case "progress": {
+      const currentTime = Number(data.currentTime ?? data.current_time ?? data.time ?? data.position);
+      const duration = Number(data.duration);
+      if (Number.isFinite(currentTime) && currentTime >= 0) {
+        activeTime = currentTime;
+      }
+      if (Number.isFinite(duration) && duration > 0) {
+        activeDuration = duration;
+      }
+      savePlaybackProgress();
+      break;
+    }
+
     case "cinesrc:ended":
+      activeTime = 0;
+      savePlaybackProgress(true);
       $("playerStatus").textContent = "Playback ended.";
       break;
 
@@ -675,12 +887,20 @@ window.addEventListener("message", event => {
       break;
 
     case "cinesrc:nextepisode":
-      if (activeItem?.type === "tv") {
-        activeSeason = Number(data.season);
-        activeEpisode = Number(data.episode);
+      if (playingItem?.type === "tv") {
+        const season = Number(data.season);
+        const episode = Number(data.episode);
+        if (!Number.isInteger(season) || season < 1 ||
+            !Number.isInteger(episode) || episode < 1) break;
+
+        activeSeason = season;
+        activeEpisode = episode;
+        activeTime = 0;
+        activeDuration = 0;
 
         $("playerTitle").textContent =
-          `${titleOf(activeItem)} — S${activeSeason} E${activeEpisode}`;
+          `${titleOf(playingItem)} — S${activeSeason} E${activeEpisode}`;
+        savePlaybackProgress(true);
       }
       break;
   }
@@ -737,6 +957,8 @@ $("homeButton").addEventListener("click", event => {
 });
 
 $("listButton").onclick = showWatchlist;
+$("recentsButton").onclick = showRecents;
+$("clearRecentsButton").onclick = clearRecents;
 
 $("exploreButton").onclick = () =>
   $("catalog").scrollIntoView({ behavior: "smooth" });
@@ -754,6 +976,23 @@ $("overlay").addEventListener("click", event => {
 });
 
 $("closePlayer").onclick = closePlayer;
+$("fullscreenButton").onclick = toggleFullscreen;
+document.addEventListener("fullscreenchange", () => {
+  const isFullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  $("fullscreenButton").textContent = isFullscreen ? "⛶ Exit fullscreen" : "⛶ Fullscreen";
+  $("fullscreenButton").setAttribute(
+    "aria-label",
+    isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
+  );
+});
+document.addEventListener("webkitfullscreenchange", () => {
+  const isFullscreen = Boolean(document.webkitFullscreenElement);
+  $("fullscreenButton").textContent = isFullscreen ? "⛶ Exit fullscreen" : "⛶ Fullscreen";
+  $("fullscreenButton").setAttribute(
+    "aria-label",
+    isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
+  );
+});
 
 $("prev").onclick = () => {
   if (page > 1) {
@@ -789,6 +1028,11 @@ window.addEventListener("online", updateConnectionStatus);
 window.addEventListener("offline", updateConnectionStatus);
 updateConnectionStatus();
 updateListCount();
+updateRecentsCount();
+window.addEventListener("pagehide", () => savePlaybackProgress(true));
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") savePlaybackProgress(true);
+});
 
 window.addEventListener("beforeinstallprompt", event => {
   event.preventDefault();
