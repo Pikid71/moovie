@@ -71,7 +71,6 @@
         <h2 id="sectionTitle">Popular Movies</h2>
       </div>
       <div class="heading-actions">
-        <button class="btn" id="clearRecentsButton" type="button" hidden>Clear recents</button>
         <span class="heading-accent" aria-hidden="true">✦</span>
       </div>
     </div>
@@ -173,6 +172,19 @@
         <p class="settings-feedback" id="orientationStatus" role="status" aria-live="polite"></p>
       </section>
 
+      <section class="settings-section" aria-labelledby="historyHeading">
+        <h3 id="historyHeading">Watch history</h3>
+        <p>Remove your recent titles and saved playback positions from this browser.</p>
+        <button class="btn danger-button" id="clearRecentsButton" type="button">Clear watch history</button>
+        <div class="clear-confirmation" id="clearConfirmation" hidden>
+          <p>Clear all recent titles and playback progress? This cannot be undone.</p>
+          <div class="transfer-actions">
+            <button class="btn danger-button" id="confirmClearRecents" type="button">Yes, clear history</button>
+            <button class="btn" id="cancelClearRecents" type="button">Cancel</button>
+          </div>
+        </div>
+      </section>
+
       <section class="settings-section transfer-section" aria-labelledby="transferHeading">
         <h3 id="transferHeading">Transfer your REEL data</h3>
         <p>Move your list, recents and preferences between browsers with a Base64 transfer code. It is not a browser cookie, and it is not encrypted; keep it private.</p>
@@ -241,6 +253,8 @@ let installPrompt = null;
 let modalReturnFocus = null;
 let settingsReturnFocus = null;
 let landscapeLocked = false;
+let fullscreenLandscapeLocked = false;
+let fullscreenOrientationPending = false;
 
 /* ---------------- STORAGE ---------------- */
 
@@ -834,7 +848,6 @@ function showWatchlist() {
   setActiveNavigation("listButton");
   $("sectionTitle").textContent = "My Watchlist";
   $("pagination").hidden = true;
-  $("clearRecentsButton").hidden = true;
   $("status").textContent = `${watchlist.length} saved items`;
   render(watchlist);
 }
@@ -844,7 +857,6 @@ function showRecents() {
   setActiveNavigation("recentsButton");
   $("sectionTitle").textContent = "Continue Watching";
   $("pagination").hidden = true;
-  $("clearRecentsButton").hidden = history.length === 0;
   $("status").textContent = history.length
     ? `${history.length} recently watched ${history.length === 1 ? "title" : "titles"}`
     : "Titles you play will appear here with your saved progress.";
@@ -878,7 +890,18 @@ function openSettings() {
 
 function closeSettings() {
   $("settingsOverlay").hidden = true;
+  $("clearConfirmation").hidden = true;
   if (settingsReturnFocus?.focus) settingsReturnFocus.focus();
+}
+
+function requestClearRecents() {
+  $("clearConfirmation").hidden = false;
+  $("confirmClearRecents").focus();
+}
+
+function cancelClearRecents() {
+  $("clearConfirmation").hidden = true;
+  $("clearRecentsButton").focus();
 }
 
 function exportData() {
@@ -1047,6 +1070,7 @@ function addHistory(item, season = 0, episode = 0, currentTime = 0, duration = 0
 
 function updateRecentsCount() {
   $("recentsCount").textContent = history.length;
+  $("clearRecentsButton").disabled = history.length === 0;
 }
 
 function resumeHistory(entry) {
@@ -1080,6 +1104,7 @@ function savePlaybackProgress(force = false) {
 }
 
 function clearRecents() {
+  $("clearConfirmation").hidden = true;
   if ($("playerSection").classList.contains("open")) closePlayer();
   playingItem = null;
   history = [];
@@ -1172,8 +1197,44 @@ async function toggleFullscreen() {
     } else {
       $("playerStatus").textContent = "Fullscreen is not supported on this device.";
     }
+    await syncFullscreenOrientation();
   } catch (error) {
     $("playerStatus").textContent = `Could not enter fullscreen: ${error.message}`;
+  }
+}
+
+function isMobileScreen() {
+  const shortSide = Math.min(screen.width || window.innerWidth, screen.height || window.innerHeight);
+  return shortSide <= 900 &&
+    (window.matchMedia?.("(pointer: coarse)").matches || shortSide <= 600);
+}
+
+async function syncFullscreenOrientation() {
+  const isFullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  const orientation = screen.orientation;
+
+  if (!isFullscreen) {
+    if (fullscreenLandscapeLocked && !landscapeLocked) orientation?.unlock?.();
+    fullscreenLandscapeLocked = false;
+    return;
+  }
+
+  if (!isMobileScreen() || landscapeLocked || fullscreenLandscapeLocked ||
+      fullscreenOrientationPending || !orientation?.lock) return;
+
+  fullscreenOrientationPending = true;
+  try {
+    await orientation.lock("landscape");
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      fullscreenLandscapeLocked = true;
+    } else {
+      orientation.unlock?.();
+    }
+  } catch {
+    $("playerStatus").textContent =
+      "Fullscreen is active. Rotate your device to landscape if it hasn't turned automatically.";
+  } finally {
+    fullscreenOrientationPending = false;
   }
 }
 
@@ -1322,7 +1383,9 @@ $("homeButton").addEventListener("click", event => {
 
 $("listButton").onclick = showWatchlist;
 $("recentsButton").onclick = showRecents;
-$("clearRecentsButton").onclick = clearRecents;
+$("clearRecentsButton").onclick = requestClearRecents;
+$("confirmClearRecents").onclick = clearRecents;
+$("cancelClearRecents").onclick = cancelClearRecents;
 
 $("exploreButton").onclick = () =>
   $("catalog").scrollIntoView({ behavior: "smooth" });
@@ -1341,22 +1404,17 @@ $("overlay").addEventListener("click", event => {
 
 $("closePlayer").onclick = closePlayer;
 $("fullscreenButton").onclick = toggleFullscreen;
-document.addEventListener("fullscreenchange", () => {
+async function handleFullscreenChange() {
   const isFullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
   $("fullscreenButton").textContent = isFullscreen ? "⛶ Exit fullscreen" : "⛶ Fullscreen";
   $("fullscreenButton").setAttribute(
     "aria-label",
     isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
   );
-});
-document.addEventListener("webkitfullscreenchange", () => {
-  const isFullscreen = Boolean(document.webkitFullscreenElement);
-  $("fullscreenButton").textContent = isFullscreen ? "⛶ Exit fullscreen" : "⛶ Fullscreen";
-  $("fullscreenButton").setAttribute(
-    "aria-label",
-    isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
-  );
-});
+  await syncFullscreenOrientation();
+}
+document.addEventListener("fullscreenchange", handleFullscreenChange);
+document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
 
 $("prev").onclick = () => {
   if (page > 1) {
@@ -1388,7 +1446,7 @@ document.addEventListener("keydown", event => {
   if (!$("settingsOverlay").hidden && event.key === "Tab") {
     const focusable = [...$("settingsOverlay").querySelectorAll(
       'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
-    )];
+    )].filter(element => !element.closest("[hidden]"));
     if (!focusable.length) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];

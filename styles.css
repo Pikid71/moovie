@@ -611,6 +611,13 @@ footer small { max-width: 690px; color: var(--quiet); font-size: 10px; line-heig
 .import-mode { flex: 1 1 210px; }
 .import-actions .btn { flex: 0 0 auto; }
 .settings-feedback { min-height: 16px; margin: 11px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.danger-button { border-color: #ff596466 !important; color: #ff747d !important; }
+.danger-button:hover { border-color: #ff5964aa !important; background: #ff596414 !important; }
+.clear-confirmation { margin-top: 15px; padding: 14px; border: 1px solid #ff59644a; border-radius: 10px; background: #ff59640b; }
+.clear-confirmation p { margin: 0; color: var(--text); font-size: 11px; line-height: 1.6; }
+.clear-confirmation .transfer-actions { margin-bottom: 0; }
+:root[data-theme="light"] .danger-button { color: #bb2534 !important; }
+:root[data-theme="light"] .clear-confirmation { background: #ff596408; }
 
 @media (orientation: landscape) and (max-height: 520px) {
   .hero { min-height: min(320px, calc(100svh - 105px)); }
