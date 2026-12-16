@@ -1130,7 +1130,7 @@ function playMovie(movie, resumeAt = findHistory(movie)?.currentTime || 0) {
     ? `Resuming from ${formatTime(activeTime)}.`
     : "Loading movie player...";
 
-  const url = new URL(`https://cinesrctest.pikid71.mest/embed/movie/${movie.id}`);
+  const url = new URL(`https://cinesrctest.pikid71.me/embed/movie/${movie.id}`);
   if (activeTime > 0) url.searchParams.set("t", Math.floor(activeTime));
   $("playerFrame").src = url.toString();
 
