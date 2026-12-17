@@ -1130,7 +1130,7 @@ function playMovie(movie, resumeAt = findHistory(movie)?.currentTime || 0) {
     ? `Resuming from ${formatTime(activeTime)}.`
     : "Loading movie player...";
 
-  const url = new URL(`https://cinesrctest.pikid71.me/embed/movie/${movie.id}`);
+  const url = new URL(`https://cinesrc.st/embed/movie/${movie.id}`);
   if (activeTime > 0) url.searchParams.set("t", Math.floor(activeTime));
   $("playerFrame").src = url.toString();
 
@@ -1158,7 +1158,7 @@ function playTV(show, season, episode, resumeAt = findHistory(show, season, epis
     : "Loading episode player...";
 
   const url = new URL(
-    `https://cinesrctest.pikid71.me/embed/tv/${show.id}`
+    `https://cinesrc.st/embed/tv/${show.id}`
   );
 
   url.searchParams.set("s", season);
@@ -1241,7 +1241,7 @@ async function syncFullscreenOrientation() {
 /* ---------------- PLAYER EVENTS ---------------- */
 
 window.addEventListener("message", event => {
-  if (event.origin !== "https://cinesrctest.pikid71.me") return;
+  if (event.origin !== "https://cinesrc.st") return;
   if (event.source !== $("playerFrame").contentWindow) return;
 
   let data = event.data;
@@ -1259,7 +1259,7 @@ window.addEventListener("message", event => {
       if (activeTime > 0) {
         $("playerFrame").contentWindow.postMessage(
           { type: "cinesrc:seek", time: activeTime },
-          "https://cinesrctest.pikid71.me"
+          "https://cinesrc.st"
         );
         $("playerStatus").textContent =
           `Player ready. Resuming from ${formatTime(activeTime)} if supported.`;
