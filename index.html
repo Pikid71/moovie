@@ -58,11 +58,14 @@
 
   <section class="catalog" id="catalog" aria-labelledby="sectionTitle">
     <div class="catalog-toolbar">
-      <div class="tabs" role="tablist" aria-label="Choose a title type">
-        <button class="tab active" id="movieTab" type="button" role="tab" aria-selected="true" aria-controls="grid" data-type="movie">Movies</button>
-        <button class="tab" id="tvTab" type="button" role="tab" aria-selected="false" aria-controls="grid" data-type="tv">Series</button>
+      <div class="catalog-toolbar-main">
+        <div class="tabs" role="tablist" aria-label="Choose a title type">
+          <button class="tab active" id="movieTab" type="button" role="tab" aria-selected="true" aria-controls="grid" data-type="movie">Movies</button>
+          <button class="tab" id="tvTab" type="button" role="tab" aria-selected="false" aria-controls="grid" data-type="tv">Series</button>
+        </div>
+        <p class="catalog-note">Handpicked for your next movie night</p>
       </div>
-      <p class="catalog-note">Handpicked for your next movie night</p>
+      <nav class="category-tabs" id="categoryTabs" aria-label="Browse movie categories"></nav>
     </div>
 
     <div class="heading">
@@ -233,6 +236,7 @@ const $ = id => document.getElementById(id);
 
 let mediaType = "movie";
 let mode = "popular";
+let catalogSection = "popular";
 let page = 1;
 let totalPages = 1;
 let currentQuery = "";
@@ -558,7 +562,19 @@ function render(items) {
         : "▶  Watch again";
       resume.setAttribute("aria-label", `Continue ${item.title}${episodeLabel ? ` at ${episodeLabel.trim()}` : ""}`);
       resume.addEventListener("click", () => resumeHistory(progress || item));
-      card.append(resume);
+
+      const recentActions = document.createElement("div");
+      recentActions.className = "recent-actions";
+      recentActions.append(resume);
+
+      const remove = document.createElement("button");
+      remove.className = "btn danger-button remove-recent";
+      remove.type = "button";
+      remove.textContent = "Remove";
+      remove.setAttribute("aria-label", `Remove ${item.title} from recents`);
+      remove.addEventListener("click", () => requestRemoveRecent(item));
+      recentActions.append(remove);
+      card.append(recentActions);
     }
 
     grid.append(card);
@@ -577,19 +593,61 @@ function formatTime(seconds) {
 
 /* ---------------- LIST LOADING ---------------- */
 
+const CATALOG_SECTIONS = {
+  movie: [
+    { id: "popular", label: "Popular", title: "Popular Movies", endpoint: "/movie/popular" },
+    { id: "now_playing", label: "Now Playing", title: "Now Playing in Theaters", endpoint: "/movie/now_playing" },
+    { id: "upcoming", label: "Coming Soon", title: "Upcoming Movies", endpoint: "/movie/upcoming" },
+    { id: "top_rated", label: "Top Rated", title: "Top Rated Movies", endpoint: "/movie/top_rated" }
+  ],
+  tv: [
+    { id: "popular", label: "Popular", title: "Popular TV Shows", endpoint: "/tv/popular" },
+    { id: "airing_today", label: "Airing Today", title: "Airing Today", endpoint: "/tv/airing_today" },
+    { id: "on_the_air", label: "On TV", title: "Currently on TV", endpoint: "/tv/on_the_air" },
+    { id: "top_rated", label: "Top Rated", title: "Top Rated TV Shows", endpoint: "/tv/top_rated" }
+  ]
+};
+
+function renderCatalogSections() {
+  const sections = CATALOG_SECTIONS[mediaType];
+  const navigation = $("categoryTabs");
+  navigation.setAttribute(
+    "aria-label",
+    `Browse ${mediaType === "movie" ? "movie" : "TV show"} categories`
+  );
+  navigation.replaceChildren();
+
+  for (const section of sections) {
+    const button = document.createElement("button");
+    button.className = "category-tab";
+    button.type = "button";
+    button.textContent = section.label;
+    button.setAttribute("aria-pressed", String(section.id === catalogSection));
+    if (section.id === catalogSection) button.classList.add("active");
+    button.addEventListener("click", () => {
+      catalogSection = section.id;
+      page = 1;
+      $("searchInput").value = "";
+      loadPopular();
+    });
+    navigation.append(button);
+  }
+}
+
 async function loadPopular() {
   mode = "popular";
   currentQuery = "";
   document.querySelectorAll(".nav-link").forEach(button => {
     button.classList.toggle("active", button.id === "browseButton");
   });
-  $("sectionTitle").textContent =
-    mediaType === "movie" ? "Popular Movies" : "Popular TV Shows";
+  const section = CATALOG_SECTIONS[mediaType].find(item =>
+    item.id === catalogSection
+  ) || CATALOG_SECTIONS[mediaType][0];
+  catalogSection = section.id;
+  renderCatalogSections();
+  $("sectionTitle").textContent = section.title;
 
-  await loadList(
-    mediaType === "movie" ? "/movie/popular" : "/tv/popular",
-    { page }
-  );
+  await loadList(section.endpoint, { page });
 }
 
 async function search() {
@@ -1073,6 +1131,26 @@ function updateRecentsCount() {
   $("clearRecentsButton").disabled = history.length === 0;
 }
 
+function requestRemoveRecent(item) {
+  if (!window.confirm(`Remove "${titleOf(item)}" from your recents?`)) return;
+
+  if (
+    playingItem &&
+    playingItem.id === item.id &&
+    playingItem.type === item.type
+  ) {
+    closePlayer();
+    playingItem = null;
+  }
+
+  history = history.filter(entry =>
+    !(entry.id === item.id && entry.type === item.type)
+  );
+  writeStorage("reel-history", history);
+  updateRecentsCount();
+  showRecents();
+}
+
 function resumeHistory(entry) {
   if (entry.type === "tv") {
     if (!entry.season || !entry.episode) {
@@ -1344,7 +1422,9 @@ document.querySelectorAll(".tab").forEach(tab => {
     tab.classList.add("active");
     tab.setAttribute("aria-selected", "true");
     mediaType = tab.dataset.type;
+    catalogSection = "popular";
     $("grid").setAttribute("aria-labelledby", tab.id);
+    renderCatalogSections();
     page = 1;
 
     if (mode === "search") search();

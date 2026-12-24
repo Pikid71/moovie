@@ -255,7 +255,8 @@ main { max-width: var(--content-width); margin: auto; padding: 0 42px 70px; }
 }
 
 .catalog { scroll-margin-top: 96px; }
-.catalog-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.catalog-toolbar { display: grid; gap: 15px; }
+.catalog-toolbar-main { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .tabs { display: flex; width: fit-content; gap: 4px; padding: 4px; border: 1px solid #ffffff0e; border-radius: 11px; background: #ffffff08; }
 .tab {
   min-height: 34px;
@@ -271,6 +272,20 @@ main { max-width: var(--content-width); margin: auto; padding: 0 42px 70px; }
 .tab:hover { color: var(--text); }
 .tab.active { background: #ffffff17; color: var(--text); box-shadow: 0 1px 4px #0003; }
 .catalog-note { margin: 0; color: var(--quiet); font-size: 11px; }
+.category-tabs { display: flex; gap: 7px; overflow-x: auto; padding: 1px 1px 4px; scrollbar-width: thin; }
+.category-tab {
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  transition: background .2s, border-color .2s, color .2s;
+}
+.category-tab:hover, .category-tab.active { border-color: #ff596466; background: #ff596414; color: var(--text); }
 .heading { display: flex; align-items: end; justify-content: space-between; margin: 31px 0 17px; }
 .section-eyebrow { margin-bottom: 7px; color: var(--quiet); font-size: 9px; }
 .heading h2 { margin: 0; font-size: clamp(21px, 2.4vw, 27px); font-weight: 730; letter-spacing: -.035em; }
@@ -339,9 +354,10 @@ main { max-width: var(--content-width); margin: auto; padding: 0 42px 70px; }
 .card small { margin-left: 1px; color: var(--quiet); font-size: 10px; }
 .progress-track { height: 3px; margin: 8px 1px 0; overflow: hidden; border-radius: 3px; background: #ffffff20; }
 .progress-track span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.recent-actions { display: flex; align-items: stretch; gap: 6px; margin-top: 9px; }
 .resume-action {
-  width: 100%;
-  margin-top: 9px;
+  flex: 1;
+  min-width: 0;
   padding: 8px 9px;
   border: 1px solid #ffffff16;
   border-radius: 7px;
@@ -353,6 +369,7 @@ main { max-width: var(--content-width); margin: auto; padding: 0 42px 70px; }
   transition: background .2s, border-color .2s;
 }
 .resume-action:hover { border-color: #ff596466; background: #ff596414; }
+.remove-recent { min-height: 32px; padding: 0 8px; font-size: 9px; }
 .pagination { display: flex; align-items: center; justify-content: center; gap: 17px; margin: 34px 0 10px; }
 .pagination span { min-width: 54px; color: var(--muted); font-size: 11px; text-align: center; }
 .heading-actions { display: flex; align-items: center; gap: 12px; }
@@ -460,7 +477,8 @@ footer small { max-width: 690px; color: var(--quiet); font-size: 10px; line-heig
   .hero h1 { font-size: clamp(38px, 9vw, 59px); }
   .hero-caption { right: 18px; bottom: 16px; }
   .grid { gap: 23px 13px; }
-  .catalog-toolbar { align-items: flex-start; flex-direction: column; gap: 13px; }
+  .catalog-toolbar { gap: 13px; }
+  .catalog-toolbar-main { align-items: flex-start; flex-direction: column; gap: 13px; }
   .catalog-note { display: none; }
   .heading { margin-top: 24px; }
   .card h3 { font-size: 11px; }

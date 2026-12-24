@@ -30,7 +30,9 @@ function json(data, status, headers = {}) {
 
 function validPath(path) {
   return (
-    /^\/3\/(?:movie|tv)\/(?:popular|[1-9]\d*)$/.test(path) ||
+    /^\/3\/movie\/(?:popular|now_playing|upcoming|top_rated)$/.test(path) ||
+    /^\/3\/tv\/(?:popular|airing_today|on_the_air|top_rated)$/.test(path) ||
+    /^\/3\/(?:movie|tv)\/[1-9]\d*$/.test(path) ||
     /^\/3\/search\/(?:movie|tv)$/.test(path) ||
     /^\/3\/tv\/[1-9]\d*\/season\/[1-9]\d*$/.test(path)
   );
